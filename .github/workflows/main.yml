@@ -28,6 +28,8 @@ jobs:
           java-version: '17'
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       # The project has no gradlew, so Gradle is installed here
       - uses: gradle/actions/setup-gradle@v4
@@ -51,4 +53,3 @@ jobs:
           name: motive-grafs-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
