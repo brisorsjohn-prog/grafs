@@ -36,7 +36,22 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Find project
+        run: |
+          if [ -z "$(find . -name settings.gradle.kts)" ]; then
+            zip=$(find . -name '*.zip' -not -path './.git/*' | head -n 1)
+            if [ -n "$zip" ]; then unzip -q "$zip" -d _src; fi
+          fi
+          dir=$(dirname "$(find . -name settings.gradle.kts | head -n 1)")
+          if [ ! -f "$dir/app/build.gradle.kts" ]; then
+            echo "::error::app/build.gradle.kts is not in the repo. Files found:"
+            find . -type f -not -path './.git/*' | head -n 100
+            exit 1
+          fi
+          echo "PROJECT_DIR=$dir" >> "$GITHUB_ENV"
+
       - name: Change app ID
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           if ! [[ "$APP_ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]]; then
             echo "::error::Invalid app ID: $APP_ID"
@@ -46,10 +61,11 @@ jobs:
           grep -F "applicationId = \"$APP_ID\"" app/build.gradle.kts
 
       - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle :app:assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: motive-grafs-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
