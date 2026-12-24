@@ -1,0 +1,54 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: 'Application ID (e.g. com.yourname.motive)'
+        required: false
+        default: 'studio.motive.editor'
+        type: string
+
+env:
+  # Used for push builds; a manual run can override it
+  APP_ID: ${{ inputs.app_id || 'studio.motive.editor' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      # The project has no gradlew, so Gradle is installed here
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Change app ID
+        run: |
+          if ! [[ "$APP_ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]]; then
+            echo "::error::Invalid app ID: $APP_ID"
+            exit 1
+          fi
+          sed -i -E "s/(applicationId[[:space:]]*=[[:space:]]*)\"[^\"]*\"/\1\"$APP_ID\"/" app/build.gradle.kts
+          grep -F "applicationId = \"$APP_ID\"" app/build.gradle.kts
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motive-grafs-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
